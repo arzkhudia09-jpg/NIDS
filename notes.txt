@@ -1,0 +1,28 @@
+build-essential:
+    build-essential is a package that installs the essential tools required for compiling and building software on Debian-based Linux distributions.
+    It includes tools such as gcc, g++, make, and standard development headers required for C and C++ development.
+
+cmake:
+    cmake stands for 'Cross-Platform Make'.
+    It is a build system generator that manages the software build process by generating buid files according to the project's configurations defined in CMakeLists.txt
+
+gbd:
+    gdb stands for 'GNU Debugger'.
+    It allows developer to examine and control the execution of a program, inspect variables, set breakpoints, and identify errors or unexpected behaviour in the code.
+
+libcap: 
+    libcap stands for 'Packet Capture Library'.
+    It provides an interface through which user-space applications can capture network packets using the OS's packet capture facilities.
+
+valgrind:
+    Valgrind is a dynamic program analysis and debugging tools suite
+    It allows developer to detect memory leaks, invalid memory accesses, uninitiallized memory usage and other runtime memory-related errors in the programs.
+
+pkg-config:
+    pkg-config is a command line utility that provides the information about installed software libraries.
+    It hilps compiler and buid system locate the required header files, libraries, and compiler or linker flags needed to build an application.
+
+tcpdump:
+    tcpdump is a command-line network packet capture and analysis tool.
+    It allow users to capture, filter, and inspect network packets directly from the terminal using the OS'spacket capture facilities.
+
