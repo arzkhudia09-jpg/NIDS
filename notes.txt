@@ -26,3 +26,6 @@ tcpdump:
     tcpdump is a command-line network packet capture and analysis tool.
     It allow users to capture, filter, and inspect network packets directly from the terminal using the OS'spacket capture facilities.
 
+cpp:
+    std::cerr << ""     // it is a standard error output stream in cpp
+    

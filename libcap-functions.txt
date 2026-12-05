@@ -1,0 +1,9 @@
+libcap provide us
+
+pcap_findalldevs(): 
+    a function used to discover available capture interfaces programmatically without depending on a manuallu entered interface name or executing external shell commands (like: ip -br addr, etc.).
+    
+    Definition: pcap_findalldevs() is a libcap function that discovers network devices potentially available for packet capture and stores their information in a dynamically allocated linked list.
+
+    Function Prototype:
+         int pcap_findalldevs(pcap_if_t **alldevsp, char *errbuf)
