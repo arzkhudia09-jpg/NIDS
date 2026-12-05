@@ -7,3 +7,5 @@ pcap_findalldevs():
 
     Function Prototype:
          int pcap_findalldevs(pcap_if_t **alldevsp, char *errbuf)
+
+         pcap_if_t is a type provided by libcap that represent a network capture device.
