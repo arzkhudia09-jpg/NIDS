@@ -1,0 +1,3 @@
+/home/arzkumar09/Learning/Projects/Cpp_projects/NIDS/build/CMakeFiles/nids.dir
+/home/arzkumar09/Learning/Projects/Cpp_projects/NIDS/build/CMakeFiles/edit_cache.dir
+/home/arzkumar09/Learning/Projects/Cpp_projects/NIDS/build/CMakeFiles/rebuild_cache.dir

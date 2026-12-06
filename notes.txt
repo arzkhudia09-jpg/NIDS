@@ -27,5 +27,13 @@ tcpdump:
     It allow users to capture, filter, and inspect network packets directly from the terminal using the OS'spacket capture facilities.
 
 cpp:
-    std::cerr << ""     // it is a standard error output stream in cpp
+    std::cerr       // it is a standard error output stream in cpp
+    std::vector     // it is a standard C++ container that stores elements of same type in contiguous memory and can dynamically increase or decrease its size during the program execution.  Required header '#include <vector>'
+        syntax: 
+            std::vector < std::string > interfaces;
+                │              │           │
+                │              │           └── Variable name
+                │              └── Element data type
+                └── Container type
+
     

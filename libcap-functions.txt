@@ -8,4 +8,16 @@ pcap_findalldevs():
     Function Prototype:
          int pcap_findalldevs(pcap_if_t **alldevsp, char *errbuf)
 
-         pcap_if_t is a type provided by libcap that represent a network capture device.
+         Parameter	Description
+            pcap_if_t **alldevsp:	Pointer to a pointer that receives the address of the first node of the linked list.
+            char *errbuf        :	Pointer to a character buffer used to store an error message if discovery fails.
+
+pcap_freealldevs():
+    pcap_freealldevs is a libcap function that releases the dynamically allocated memory occupied by the network interface linked list created by pcap_findalldevs() function.
+
+    Function Prototype:
+        void pcap_freealldevs(pcap_if_t *alldevs);
+
+        pcap_if_t *alldevs — Pointer to the first node of the network interface in the linked list.
+
+index: 0---> loopback, 1---> up, 2---> running, 3---> wireless, 4--->
