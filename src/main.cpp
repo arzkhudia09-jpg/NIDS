@@ -134,6 +134,24 @@ int main(){
         std::cout << "Capture initialization failed: " << captureErrbuf << "\n";
         return 1;
     }
+    if(captureErrbuf[0] != '\0'){
+        std::cout << "Capture Warning: " << captureErrbuf << "\n";
+    }
+    std::cout << "Capture session is opened successfully.\n";
+
+    // Identifying datalink type
+    int linkType = pcap_datalink(handle);
+    const char* linkName = pcap_datalink_val_to_name(linkType);
+    const char* linkDescription = pcap_datalink_val_to_description(linkType);
+
+    std::cout << "Link Type: " << ((linkName != nullptr) ? linkName : "Unknown") << "\n";
+    std::cout << "Link Description: " << ((linkDescription != nullptr) ? linkDescription : "Unavailable") << "\n";
+
+    int actualSnaplen = pcap_snapshot(handle);
+    std::cout << "Snapshot length: " << actualSnaplen << "bytes\n";
+
+    pcap_close(handle);
+    handle = nullptr;
     
     return 0;
 }
