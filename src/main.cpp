@@ -5,6 +5,12 @@
 #include <sstream>
 #include <limits>
 
+struct  interfaceInfo{
+        std::string name;
+        std::string description;
+        bpf_u_int32 flag;
+};
+
 int main(){
 
     std::cout << "NIDS engine initiallizing....\n";
@@ -121,6 +127,11 @@ int main(){
     char captureErrbuf[PCAP_ERRBUF_SIZE] = {};
 
     // open capture handle
+    
+    return 0;
+}
+
+pcap_t* capture(const interfaceInfo selectedInterface, int SNAPLEN, int PROMISCUOUS_MODE, int READ_TIMEOUT_MS, char captureErrbuf[PCAP_ERRBUF_SIZE]){
     std::cout << "\nOpening Capture Session.........\n";
     pcap_t* handle = pcap_open_live(
         selectedInterface.name.c_str(),
@@ -132,7 +143,7 @@ int main(){
 
     if(handle == nullptr){
         std::cout << "Capture initialization failed: " << captureErrbuf << "\n";
-        return 1;
+        return NULL;
     }
     if(captureErrbuf[0] != '\0'){
         std::cout << "Capture Warning: " << captureErrbuf << "\n";
@@ -153,5 +164,4 @@ int main(){
     pcap_close(handle);
     handle = nullptr;
     
-    return 0;
 }
