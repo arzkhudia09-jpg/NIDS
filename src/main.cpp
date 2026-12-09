@@ -105,6 +105,7 @@ int main(){
         }
         else{
             std::cerr << "Invalid confirmation.\n";
+            return 1;
         }
         break;
     }
@@ -112,5 +113,27 @@ int main(){
     const interfaceInfo& selectedInterface = interfaces.at(choice - 1);
     std::cout << "\nSelected Interface: " << selectedInterface.name << "\n";
 
+
+// Implimenting packet capture session 
+    constexpr int SNAPLEN = 262144;
+    constexpr int PROMISCUOUS_MODE = 0;
+    constexpr int READ_TIMEOUT_MS = 1000;
+    char captureErrbuf[PCAP_ERRBUF_SIZE] = {};
+
+    // open capture handle
+    std::cout << "\nOpening Capture Session.........\n";
+    pcap_t* handle = pcap_open_live(
+        selectedInterface.name.c_str(),
+        SNAPLEN,
+        PROMISCUOUS_MODE,
+        READ_TIMEOUT_MS,
+        captureErrbuf
+    );
+
+    if(handle == nullptr){
+        std::cout << "Capture initialization failed: " << captureErrbuf << "\n";
+        return 1;
+    }
+    
     return 0;
 }

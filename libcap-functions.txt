@@ -8,8 +8,8 @@ pcap_findalldevs():
     Function Prototype:
          int pcap_findalldevs(pcap_if_t **alldevsp, char *errbuf)
 
-         Parameter	Description
-            pcap_if_t **alldevsp:	Pointer to a pointer that receives the address of the first node of the linked list.
+            Parameter	        :   Description
+            pcap_if_t **alldevsp:	Pointer to a pointer that receives the address of the first node of the     linked list.
             char *errbuf        :	Pointer to a character buffer used to store an error message if discovery fails.
 
 pcap_freealldevs():
@@ -20,4 +20,34 @@ pcap_freealldevs():
 
         pcap_if_t *alldevs — Pointer to the first node of the network interface in the linked list.
 
-index: 0---> loopback, 1---> up, 2---> running, 3---> wireless, 4--->
+flag bits from right to left: 0---> loopback, 1---> up, 2---> running, 3---> wireless, 4--->
+
+
+pcap_t:
+    pcap_t is a opaque data type provided by libcap that represent a packet capture session. It maintains the internal information and resources required to perform packet capture operations.
+    So as we don't know the actual definition of pcap_t, therefore, we cannot directly access its internal members.
+    handle->name;  // Invalid
+    Instead, we interact with it using libpcap functions.
+
+    [NIDS]------>{pcap_t *handle}---------->[internal libcap structure]
+
+    Capture Handle: A capture handle is a reference through which an application accesses and manages a packet capture session.
+
+pcap_open_live():
+    pcap_open_live() is a libcap function used to open a network interface for live packet capture and establish a packet capture session with the operating system.
+
+    Function Prototype:
+            pcap_t *pcap_open_live(
+                const char *device,
+                int snaplen,
+                int promisc,
+                int to_ms,
+                char *errbuf
+            );
+
+            Parameter   :	Description
+            device      :	Name of the network interface to open.
+            snaplen     :	Maximum number of bytes to capture from each packet.
+            promisc     :	Whether to request promiscuous mode.
+            to_ms       :	Packet buffer timeout in milliseconds.
+            errbuf      :	Buffer used to store error or warning messages.
