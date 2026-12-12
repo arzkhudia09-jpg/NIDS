@@ -5,11 +5,59 @@
 #include <sstream>
 #include <limits>
 
-struct  interfaceInfo{
-        std::string name;
-        std::string description;
-        bpf_u_int32 flag;
+struct interfaceInfo {
+    std::string name;
+    std::string description;
+    bpf_u_int32 flag;
 };
+
+struct packetInfo {
+    int SNAPLEN = 262144;
+    int PROMISCUOUS_MODE = 0;
+    int READ_TIMEOUT_MS = 1000;
+};
+
+pcap_t* capture(const interfaceInfo& selectedInterface, packetInfo& PacketInfo){
+    // local wroteable error buffer
+    char captureErrbuf[PCAP_ERRBUF_SIZE] = {};
+
+    std::cout << "\nOpening Capture Session.........\n";
+
+    // Opening capture handle
+    pcap_t* handle = pcap_open_live(
+        selectedInterface.name.c_str(),
+        PacketInfo.SNAPLEN,
+        PacketInfo.PROMISCUOUS_MODE,
+        PacketInfo.READ_TIMEOUT_MS,
+        captureErrbuf
+    );
+
+    // validate capture handle
+    if(handle == nullptr){
+        std::cout << "Capture initialization failed: " << captureErrbuf << "\n";
+        return nullptr;
+    }
+    if(captureErrbuf[0] != '\0'){
+        std::cout << "Capture Warning: " <<captureErrbuf << "\n";
+        return nullptr;
+    }
+
+    std::cout << "Capture session is opened successfully.\n";
+
+    // Identifying datalink type
+    int linkType = pcap_datalink(handle);
+    const char* linkName = pcap_datalink_val_to_name(linkType);
+    const char* linkDescription = pcap_datalink_val_to_description(linkType);
+
+    std::cout << "Link Type: " << ((linkName != nullptr) ? linkName : "Unknown") << "\n";
+    std::cout << "Link Description: " << ((linkDescription != nullptr) ? linkDescription : "Unavailable") << "\n";
+
+    int actualSnaplen = pcap_snapshot(handle);
+    std::cout << "Snapshot length: " << actualSnaplen << "bytes\n";
+
+    return handle;
+    
+}
 
 int main(){
 
@@ -40,11 +88,6 @@ int main(){
     // int count = 1;
 
     // declaring a vector to store interfaces
-    struct  interfaceInfo{
-        std::string name;
-        std::string description;
-        bpf_u_int32 flag;
-    };
     
     interfaceInfo info;
     std::vector<interfaceInfo> interfaces;
@@ -121,47 +164,43 @@ int main(){
 
 
 // Implimenting packet capture session 
-    constexpr int SNAPLEN = 262144;
-    constexpr int PROMISCUOUS_MODE = 0;
-    constexpr int READ_TIMEOUT_MS = 1000;
-    char captureErrbuf[PCAP_ERRBUF_SIZE] = {};
+    packetInfo PacketInfo{};
+    std::string snapInput;
+    int snaplen = 0;
+
+    // validate snapshot length
+    while(true){
+        std::cout << "Enter SNAPLEN (64-262144): ";
+        if(!std::getline(std::cin, snapInput)){
+            std::cerr << "Not a valid snap length";
+            return 1;
+        }std::cout << "Enter custom SNAPLEN: ";
+        std::istringstream parser(snapInput);
+        char extra;
+
+        // validate inteager formate and selection range.
+        if(!(parser >> snaplen) || (parser >> extra) || (snaplen < 64) || (snaplen > 262144)){
+            std::cerr << "\nInvalid snapshot length. Try again.\n";
+            continue;
+        }
+        break;
+    }
+
+
+    PacketInfo.SNAPLEN = snaplen;
+    PacketInfo.PROMISCUOUS_MODE = 0;
+    PacketInfo.READ_TIMEOUT_MS = 1000;
 
     // open capture handle
-    
-    return 0;
-}
-
-pcap_t* capture(const interfaceInfo selectedInterface, int SNAPLEN, int PROMISCUOUS_MODE, int READ_TIMEOUT_MS, char captureErrbuf[PCAP_ERRBUF_SIZE]){
-    std::cout << "\nOpening Capture Session.........\n";
-    pcap_t* handle = pcap_open_live(
-        selectedInterface.name.c_str(),
-        SNAPLEN,
-        PROMISCUOUS_MODE,
-        READ_TIMEOUT_MS,
-        captureErrbuf
-    );
-
-    if(handle == nullptr){
-        std::cout << "Capture initialization failed: " << captureErrbuf << "\n";
-        return NULL;
+    pcap_t* handle = capture(selectedInterface, PacketInfo);
+    if (handle == nullptr){
+        return 1;
     }
-    if(captureErrbuf[0] != '\0'){
-        std::cout << "Capture Warning: " << captureErrbuf << "\n";
-    }
-    std::cout << "Capture session is opened successfully.\n";
 
-    // Identifying datalink type
-    int linkType = pcap_datalink(handle);
-    const char* linkName = pcap_datalink_val_to_name(linkType);
-    const char* linkDescription = pcap_datalink_val_to_description(linkType);
-
-    std::cout << "Link Type: " << ((linkName != nullptr) ? linkName : "Unknown") << "\n";
-    std::cout << "Link Description: " << ((linkDescription != nullptr) ? linkDescription : "Unavailable") << "\n";
-
-    int actualSnaplen = pcap_snapshot(handle);
-    std::cout << "Snapshot length: " << actualSnaplen << "bytes\n";
+    // module 4 implimentation
 
     pcap_close(handle);
     handle = nullptr;
-    
+
+    return 0;
 }
