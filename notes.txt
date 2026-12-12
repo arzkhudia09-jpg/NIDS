@@ -26,6 +26,14 @@ tcpdump:
     tcpdump is a command-line network packet capture and analysis tool.
     It allow users to capture, filter, and inspect network packets directly from the terminal using the OS'spacket capture facilities.
 
+iomanip:
+    #include <iomanip> 
+    it provides stream formating utilities.
+    example:    
+        int value = 255;
+        std::cout << std::hex << value;     //output: ff
+
+
 cpp:
     std::cerr       // it is a standard error output stream in cpp
     std::vector     // it is a standard C++ container that stores elements of same type in contiguous memory and can dynamically increase or decrease its size during the program execution.  Required header '#include <vector>'
@@ -33,7 +41,7 @@ cpp:
             std::vector < std::string > interfaces;
                 │              │           │
                 │              │           └── Variable name
-                │              └── Element data type
+                │              └── Element data size_ttype
                 └── Container type
 
     

@@ -4,6 +4,8 @@
 #include <string>
 #include <sstream>
 #include <limits>
+#include <iomanip>
+#include <cstddef>
 
 struct interfaceInfo {
     std::string name;
@@ -57,6 +59,90 @@ pcap_t* capture(const interfaceInfo& selectedInterface, packetInfo& PacketInfo){
 
     return handle;
     
+}
+
+void printHexaDump(const u_char* packet, bpf_u_int32 capturedLength){
+    auto oldFlag = std::cout.flags();
+    char oldFill = std::cout.fill();
+
+    constexpr int bytes_per_line = 16;
+
+
+    std::cout << "\nRaw packet data.\n";
+
+    for(std::size_t i = 0; i < capturedLength; i++){
+        // print bytes offset at the begining of each line
+        if (i % bytes_per_line == 0){
+            std::cout << std::hex << std::setw(4) << std::setfill('0') << i << " ";
+        }
+
+        // print current packet bytes
+        std::cout << std::hex << std::setw(2) << std::setfill('0') << static_cast<int>(packet[i]) << " ";
+
+        if((i + 1) % bytes_per_line == 0){
+            std::cout << "\n";
+        }
+        if(capturedLength % bytes_per_line != 0){
+            std::cout << "\n";
+        }
+
+        // Restore original stream formating 
+        std::cout << oldFlag;
+        std::cout << oldFill;
+    }
+}
+
+bool capturePacket(pcap_t* handle){
+    if(handle == nullptr){
+        std::cerr << "Invalid";
+        return false;
+    }
+    struct pcap_pkthdr* header = nullptr;
+    const u_char* packet = nullptr;
+    std::cout << "Waitig for the 1st packet.....\n";
+
+    while (true){
+        int status = pcap_next_ex(handle, &header, &packet);
+
+        // no packet is delivered during buffer timeout.
+        if(status == 0){
+            continue;
+        }
+
+        // capture error
+        if(status == PCAP_ERROR){
+            std::cerr << "Packet capture failed: " << pcap_geterr(handle) << "\n";
+            return false;
+        }
+
+        // capture ended or intererupted
+        if(status == PCAP_ERROR_BREAK){
+            std::cout << "Capture ended.\n";
+            return false;
+        }
+
+        // verify successful packet retrieval
+        if(status != 1 || header == nullptr || packet == nullptr){
+            std::cerr << "Unexpected capture result.\n";
+            return false;
+        }
+
+        break;
+    }
+
+    // Display packet metadata
+    std::cout << "\n[PACKET #1]\n";
+    std::cout << "---------------------------\n";
+    
+    std::cout << "Timestamp: " << header->ts.tv_sec << "." << std::setw(6) << std::setfill('0') << header->ts.tv_usec << std::setfill(' ') << "\n";
+
+    std::cout << "Original Length: " << header->len << "bytes\n";
+    std::cout << "Captured Length: " << header->caplen << "bytes\n";
+    std::cout << "Truncated: " << (header->caplen < header->len ? "Yes" : "No") << "\n";
+
+    // Display only the available bytes.
+    printHexaDump(packet, header->caplen);
+    return true;
 }
 
 int main(){
@@ -197,10 +283,12 @@ int main(){
         return 1;
     }
 
-    // module 4 implimentation
+    // capturing first packet
+    bool capturefirst = capturePacket(handle);
 
     pcap_close(handle);
     handle = nullptr;
+    std::cout << "\nCapture Session Closed.\n";
 
-    return 0;
+    return capturefirst ? 0 : 1;
 }
