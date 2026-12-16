@@ -79,6 +79,7 @@ void printHexaDump(const u_char* packet, bpf_u_int32 capturedLength, std::size_t
     }
     if(packet == nullptr && capturedLength != 0){
         std::cerr << "Invalid packet data.\n";
+        return;
     }
     auto oldFlag = std::cout.flags();
     char oldFill = std::cout.fill();
@@ -187,6 +188,23 @@ bool capturePacket(pcap_t* handle){
     printHexaDump(captured.data.data(),captured.metadata.caplen, 16);
 
     return true;
+}
+
+void packetHandler(u_char* user, const pcap_pkthdr* header, const u_char* packet){
+    CaptureStats* stats = reinterpret_cast<CaptureStats*>(user);
+    stats->packetCount++;
+    stats->totalBytes += header->caplen;
+    
+    std::cout <<"\n[Packet #" << stats->packetCount << "]\n";
+    std::cout << "----------------------------\n";
+
+    printTimestamp(*header);
+    std::cout << "Original Length: " << header->len << " bytes.\n";
+    std::cout << "Captured Length: " << header->caplen << " bytes.\n";
+    std::cout << "Truncated Length: " << ((header->caplen < header->len) ? (header->len - header->caplen) : 0) << "\n";
+
+    printHexaDump(packet, header->caplen, 16);
+
 }
 
 
