@@ -215,7 +215,7 @@ void packetHandler(u_char* user, const pcap_pkthdr* header, const u_char* packet
 
 void printCaptureStats(const CaptureStats& stats){
     double averageSize = 0.0;
-    if (stats.packetCount != 0.0){
+    if (stats.packetCount != 0){
         averageSize = static_cast<double>(stats.totalOriginalBytes)/stats.packetCount;
     }
 
@@ -236,6 +236,7 @@ void printPcapStats(pcap_t *handle){
 
     if(pcap_stats(handle, &stats)){
         std::cerr << "Unable to retrieve pcap stats: " << pcap_geterr(handle) << "\n";
+        return;
     }
 
     std::cout << "\nPCAP Statistics.\n";
