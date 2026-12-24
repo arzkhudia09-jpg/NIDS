@@ -51,3 +51,17 @@ pcap_open_live():
             promisc     :	Whether to request promiscuous mode.
             to_ms       :	Packet buffer timeout in milliseconds.
             errbuf      :	Buffer used to store error or warning messages.
+
+pcap_compile():
+    Convert a filter expression into BPF instructions. 
+    BPF :   Berkeley Packet Filter
+
+    Function Prototype: 
+        int pcap_compile(
+            pcap_t* handle,
+            struct bpf_program* fp,
+            const char* expression,
+            int optimize,
+            bpf_u_int32 netmask
+        );
+

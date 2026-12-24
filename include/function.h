@@ -194,6 +194,12 @@ void packetHandler(u_char* user, const pcap_pkthdr* header, const u_char* packet
     CaptureStats* stats = reinterpret_cast<CaptureStats*>(user);
     stats->packetCount++;
     stats->totalBytes += header->caplen;
+    stats->totalOriginalBytes += header->len;
+
+    if (header->caplen < header->len){
+        stats->truncatedPackets++;
+    }
+    
     
     std::cout <<"\n[Packet #" << stats->packetCount << "]\n";
     std::cout << "----------------------------\n";
@@ -205,6 +211,65 @@ void packetHandler(u_char* user, const pcap_pkthdr* header, const u_char* packet
 
     printHexaDump(packet, header->caplen, 16);
 
+}
+
+void printCaptureStats(const CaptureStats& stats){
+    double averageSize = 0.0;
+    if (stats.packetCount != 0.0){
+        averageSize = static_cast<double>(stats.totalOriginalBytes)/stats.packetCount;
+    }
+
+    std::cout << "\nCapture Statistics\n";
+    std::cout << "-------------------\n";
+    
+    std::cout << "Total Packets: " << stats.packetCount << "\n";
+    std::cout << "Original Bytes: " << stats.totalOriginalBytes << "\n";
+    std::cout << "Captured Bytes: " << stats.totalBytes << "\n";
+    std::cout << "Truncated Packets: " << stats.truncatedPackets << "\n";
+
+    std::cout<< "Average Orinal Packet Size: " << std::fixed << std::setprecision(2) << averageSize << "bytes\n";
+    
+}
+
+void printPcapStats(pcap_t *handle){
+    struct pcap_stat stats{};
+
+    if(pcap_stats(handle, &stats)){
+        std::cerr << "Unable to retrieve pcap stats: " << pcap_geterr(handle) << "\n";
+    }
+
+    std::cout << "\nPCAP Statistics.\n";
+    std::cout << "-----------------\n";
+    std::cout << "Packet Received: " << stats.ps_recv << "\n";
+    std::cout << "Capture Buffer Drop: " << stats.ps_drop << "\n";
+    std::cout << "Interface Drops: " << stats.ps_ifdrop << "\n";
+}
+
+bool applyFilter(pcap_t *handle, const std::string& filterExpression){
+    // if expression is empty = means no filter
+    if(filterExpression.empty()){
+        return true;
+    }
+
+    struct bpf_program filter{};
+    // compile filter expression
+    if(pcap_compile(handle, &filter, filterExpression.c_str(), 1, PCAP_NETMASK_UNKNOWN) < 0){
+        std::cerr << "Filter compilation failed: " << pcap_geterr(handle) << "\n";
+        return false;
+    }
+
+    // apply compiled filter
+    int result = pcap_setfilter(handle, &filter);
+    // release compiled filter resources
+    pcap_freecode(&filter);
+
+    if(result < 0){
+        std::cerr << "Unable to apply filter: " << pcap_geterr(handle) << "\n";
+        return false;
+    }
+
+    std::cout << "Active BPF Filter: " << filterExpression << "\n";
+    return true;
 }
 
 

@@ -26,6 +26,8 @@ struct CapturedPacket {
 struct CaptureStats {
     unsigned long long packetCount = 0;
     unsigned long long totalBytes = 0;
+    unsigned long long totalOriginalBytes = 0;
+    unsigned long long truncatedPackets = 0;
 };
 
 
