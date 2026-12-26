@@ -1,12 +1,5 @@
 #include <iostream>
-// #include <pcap.h>
-// #include <vector>
-// #include <string>
-#include <sstream>
 #include <limits>
-// #include <iomanip>
-#include <cstddef>
-// #include <ctime>
 #include "../include/structures.h"
 #include "../include/function.h"
 #include <signal.h>
@@ -48,7 +41,7 @@ int main()
     }
 
     std::cout << "Available Network Interfaces:\n"
-              << "-----------------------------\n";
+            << "-----------------------------\n";
 
     // int count = 1;
 
@@ -196,9 +189,20 @@ int main()
     ////////////////////////////////////
 
     std::string filterExpression;
-    std::cout << "Enter BPF Filter (leave empty to capture all): ";
+    std::cout << "\n\nAvailable BPF Filter Examples:\n"
+            << "--------------------------------\n"
+            << "Protocols : tcp, udp, icmp, icmp6, arp, ip, ip6\n"
+            << "Ports     : port 80, tcp port 443, udp port 53\n"
+            << "Hosts     : host 127.0.0.1\n"
+            << "Networks  : net 192.168.1.0/24\n"
+            << "Operators : and, or, not\n"
+            << "Combined  : tcp and port 80\n"
+            << "Empty     : Capture all packets\n\n";
 
-    if(!std::getline(std::cin, filterExpression)){
+    std::cout << "Enter BPF Filter: ";
+
+    if (!std::getline(std::cin, filterExpression))
+    {
         return 1;
     }
 
@@ -210,13 +214,20 @@ int main()
     }
 
     // apply BPF filter
-    if(!applyFilter(handle, filterExpression)){
+    if (!applyFilter(handle, filterExpression))
+    {
+        pcap_close(handle);
+        return 1;
+    }
+
+    if (pcap_datalink(handle) != DLT_EN10MB)
+    {
+        std::cerr << "Unsupported Datalink type.\n";
         pcap_close(handle);
         return 1;
     }
 
     // capturing first packet
-
     activeHandle = handle;
     struct sigaction action{};
 

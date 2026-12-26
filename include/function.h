@@ -5,6 +5,265 @@
 #include "./structures.h"
 #include <ctime>
 #include <iomanip>
+#include <cstdint>
+#include <cstddef>
+#include <sstream>
+#include <arpa/inet.h>
+
+std::string getProtocolName(uint8_t protocol){
+    switch(protocol){
+        case 1: return "ICMP";
+        case 2: return "TCP";
+        case 17: return "UDP";
+        case 47: return "GRE";
+        case 50: return "ESP";
+        case 58: return "ICMPv6";
+        default : return "Other";
+    }
+}
+
+uint16_t readBE16(const u_char* data){
+    return static_cast<uint16_t>((data[0] << 8) | data[1]);
+}
+
+std::string formateIPv6(const u_char* ip){
+    char buffer[INET6_ADDRSTRLEN] = {};
+
+    if(inet_ntop(AF_INET6, ip, buffer, sizeof(buffer)) == nullptr){
+        return "Invalid IPv6.\n";
+    }
+    return buffer;
+}
+
+std::string formateMac(const u_char* mac){
+    std::ostringstream output;
+    output << std::hex << std::setfill('0');
+    
+    for(int i = 0; i < 6; i++){
+        if(i != 0){
+            output << ":";
+        }
+        output << std::setw(2) << static_cast<int>(mac[i]);
+    }
+    
+    return output.str();
+}
+
+std::string formateIPv4(const u_char* ip){
+    std::ostringstream output;
+    
+    for(int i = 0; i < 4; i++){
+        if(i != 0){
+            output << ".";
+        }
+
+        output << static_cast<int>(ip[i]);
+    }
+    return output.str();
+}
+
+void parseIPv4(const u_char* packet, std::size_t length){
+    if(length < 20){
+        std::cerr << "Incomplete IPv4 header.\n";
+        return;
+    }
+
+    uint8_t version = packet[0] >> 4;
+    uint8_t ihl = packet[0] & 0x0F;
+    std::size_t headerLength = ihl * 4;
+    
+    if(version != 4 || headerLength < 4 || headerLength > length){
+        std::cerr << "Invalid or incomplete IPv4 header.\n";
+        return;
+    }
+    uint16_t totalLength = readBE16(packet + 2);
+    uint16_t identification = readBE16(packet + 4);
+    uint16_t fragment = readBE16(packet + 6);
+
+    if(totalLength < headerLength){
+        std::cerr << "Invalid IPv4 total length.\n";
+        return;
+    }
+
+    uint8_t ttl = packet[8];
+    uint8_t protocol = packet[9];
+
+    std::string sourceIP = formateIPv4(packet + 12);
+    std::string destinationIP = formateIPv4(packet + 16);
+
+    std::cout << "\nIPv4 Header\n";
+    std::cout << "---------------\n";
+    std::cout << "Version: " << static_cast<int>(version) << "\n";
+    std::cout << "Header Length: " << headerLength << " bytes\n";
+    std::cout << "Total Length: " << totalLength << " bytes\n";
+    std::cout << "Identification: " << identification << "\n";
+    std::cout << "TTL: " << static_cast<int>(ttl) << "\n";
+    std::cout << "Protocol: " << getProtocolName(protocol) << "\n";
+    std::cout << "Source IP: " << sourceIP << "\n";
+    std::cout << "Destination IP: " << destinationIP << "\n";
+
+    std::cout << "Fragment Offset: " << (fragment & 0x1FFF) * 8 << " bytes\n";
+    std::cout << "More Fragment: " << ((fragment & 0x2000) ? "Yes" : "No") << "\n";
+
+}
+
+void parseIPv6(const u_char* packet, std::size_t length){
+    if(length < 40){
+        std::cerr << "Incomplete IPv6 header.\n";
+        return;
+    }
+
+    uint8_t version = packet[0] >> 4;
+    if(version != 6){
+        std::cerr << "Invalid IPv6 version.\n";
+        return;
+    }
+    uint16_t payloadLeangth = readBE16(packet + 4);
+    uint8_t nextHeader = packet[6];
+    uint8_t hopLimit = packet[7];
+    
+    std::string sourceIP = formateIPv6(packet + 8);
+    std::string destinationIP = formateIPv6(packet + 24);
+
+    std::cout << "\nIPv6 Header\n";
+    std::cout << "---------------\n";
+    std::cout << "Version: " << static_cast<int>(version) << "\n";
+    std::cout << "Header Length: 40 bytes\n";
+    std::cout << "Payload Length: " << payloadLeangth << " bytes\n";
+    std::cout << "Hop Limit: " << static_cast<int>(hopLimit) << "\n"; 
+    std::cout << "Next Header: " << getProtocolName(nextHeader) << "\n";
+    std::cout << "Source IP: " << sourceIP << "\n";
+    std::cout << "Destination IP: " << destinationIP << "\n";
+}
+
+void parseARP(const u_char* packet, std::size_t length){
+    if(length < 8){
+        std::cerr << "Incomplete ARP header.\n";
+        return;
+    }
+    
+    uint16_t hardwareType = readBE16(packet);
+    uint16_t protocolType = readBE16(packet + 2);
+    
+    if(hardwareType != 1 || protocolType != 0x0800 || packet[4] != 6 || packet[5] != 4){
+        std::cout << "Unsupported ARP formate.\n";
+        return;
+    }
+    
+    if(length < 28){
+        std::cout << "Incomplete ARP packet.\n";
+        return;
+    }
+    
+    uint16_t operation = readBE16(packet + 6);
+    std::cout << "\nARP Header\n";
+    std::cout << "------------\n";
+    
+    std::cout << "Operation: " << (operation == 1 ? "Request" : operation == 2 ? "Reply" : "Unknown") << "\n";
+    
+    std::cout << "Sender MAC: " << formateMac(packet + 8) << "\n";
+    std::cout << "Sender IP: " << formateIPv4(packet + 14) << "\n";
+    std::cout << "Target MAC: " << formateMac(packet + 18) << "\n";
+    std::cout << "Target IP: " << formateIPv4(packet + 24) << "\n";
+    
+}
+
+void parseEthernet(const u_char* packet, std::size_t length){
+    if(length < 14){
+        std::cerr << "Incomplete Ethernet header.\n";
+        return;
+    }
+    
+    std::string destinationMac = formateMac(packet);
+    std::string sourceMac = formateMac(packet + 6);
+    uint16_t etherType = readBE16(packet + 12);
+    
+    std::cout << "\nEthernet Header\n";
+    std::cout << "---------------------\n";
+    std::cout << "Source Mac: " << sourceMac << "\n";
+    std::cout << "Destination Mac: " << destinationMac << "\n";
+
+    switch (etherType)
+    {
+    case 0x0800:
+        std::cout << "Protocol: IPv4\n";
+        parseIPv4(packet +14, length - 14);
+        break;
+    case 0x0806:
+        std::cout << "Protocol: ARP\n";
+        parseARP(packet + 14, length - 14); 
+        break;
+    case 0x86DD:
+        std::cout << "Protocol: IPv6\n";
+        parseIPv6(packet + 14, length - 14);
+        break;
+    case 0x8100:
+    case 0x88AB:
+        std::cout << "VLAN: not supported yet\n";
+        break;
+    default:
+        std::cout << "Protocol: Unsupported\n";
+        break;
+    }
+}
+void printCaptureStats(const CaptureStats& stats){
+    double averageSize = 0.0;
+    if (stats.packetCount != 0){
+        averageSize = static_cast<double>(stats.totalOriginalBytes)/stats.packetCount;
+    }
+    
+    std::cout << "\nCapture Statistics\n";
+    std::cout << "-------------------\n";
+    
+    std::cout << "Total Packets: " << stats.packetCount << "\n";
+    std::cout << "Original Bytes: " << stats.totalOriginalBytes << "\n";
+    std::cout << "Captured Bytes: " << stats.totalBytes << "\n";
+    std::cout << "Truncated Packets: " << stats.truncatedPackets << "\n";
+    
+    std::cout<< "Average Original Packet Size: " << std::fixed << std::setprecision(2) << averageSize << " bytes\n";
+    
+}
+
+void printPcapStats(pcap_t *handle){
+    struct pcap_stat stats{};
+    
+    if(pcap_stats(handle, &stats)){
+        std::cerr << "Unable to retrieve pcap stats: " << pcap_geterr(handle) << "\n";
+        return;
+    }
+
+    std::cout << "\nPCAP Statistics.\n";
+    std::cout << "-----------------\n";
+    std::cout << "Packet Received: " << stats.ps_recv << "\n";
+    std::cout << "Capture Buffer Drop: " << stats.ps_drop << "\n";
+    std::cout << "Interface Drops: " << stats.ps_ifdrop << "\n";
+}
+bool applyFilter(pcap_t *handle, const std::string& filterExpression){
+    // if expression is empty = means no filter
+    if(filterExpression.empty()){
+        return true;
+    }
+    
+    struct bpf_program filter{};
+    // compile filter expression
+    if(pcap_compile(handle, &filter, filterExpression.c_str(), 1, PCAP_NETMASK_UNKNOWN) < 0){
+        std::cerr << "Filter compilation failed: " << pcap_geterr(handle) << "\n";
+        return false;
+    }
+    
+    // apply compiled filter
+    int result = pcap_setfilter(handle, &filter);
+    // release compiled filter resources
+    pcap_freecode(&filter);
+    
+    if(result < 0){
+        std::cerr << "Unable to apply filter: " << pcap_geterr(handle) << "\n";
+        return false;
+    }
+    
+    std::cout << "Active BPF Filter: " << filterExpression << "\n";
+    return true;
+}
 
 void printTimestamp(const pcap_pkthdr& metadata){
     std::time_t seconds = metadata.ts.tv_sec;
@@ -65,7 +324,7 @@ pcap_t* capture(const interfaceInfo& selectedInterface, const packetInfo& Packet
     std::cout << "Link Description: " << ((linkDescription != nullptr) ? linkDescription : "Unavailable") << "\n";
 
     int actualSnaplen = pcap_snapshot(handle);
-    std::cout << "Snapshot length: " << actualSnaplen << "bytes\n";
+    std::cout << "Snapshot length: " << actualSnaplen << " bytes\n";
 
     return handle;
     
@@ -209,69 +468,9 @@ void packetHandler(u_char* user, const pcap_pkthdr* header, const u_char* packet
     std::cout << "Captured Length: " << header->caplen << " bytes.\n";
     std::cout << "Truncated Length: " << ((header->caplen < header->len) ? (header->len - header->caplen) : 0) << "\n";
 
+    parseEthernet(packet, header->caplen);
     printHexaDump(packet, header->caplen, 16);
 
 }
-
-void printCaptureStats(const CaptureStats& stats){
-    double averageSize = 0.0;
-    if (stats.packetCount != 0){
-        averageSize = static_cast<double>(stats.totalOriginalBytes)/stats.packetCount;
-    }
-
-    std::cout << "\nCapture Statistics\n";
-    std::cout << "-------------------\n";
-    
-    std::cout << "Total Packets: " << stats.packetCount << "\n";
-    std::cout << "Original Bytes: " << stats.totalOriginalBytes << "\n";
-    std::cout << "Captured Bytes: " << stats.totalBytes << "\n";
-    std::cout << "Truncated Packets: " << stats.truncatedPackets << "\n";
-
-    std::cout<< "Average Orinal Packet Size: " << std::fixed << std::setprecision(2) << averageSize << "bytes\n";
-    
-}
-
-void printPcapStats(pcap_t *handle){
-    struct pcap_stat stats{};
-
-    if(pcap_stats(handle, &stats)){
-        std::cerr << "Unable to retrieve pcap stats: " << pcap_geterr(handle) << "\n";
-        return;
-    }
-
-    std::cout << "\nPCAP Statistics.\n";
-    std::cout << "-----------------\n";
-    std::cout << "Packet Received: " << stats.ps_recv << "\n";
-    std::cout << "Capture Buffer Drop: " << stats.ps_drop << "\n";
-    std::cout << "Interface Drops: " << stats.ps_ifdrop << "\n";
-}
-
-bool applyFilter(pcap_t *handle, const std::string& filterExpression){
-    // if expression is empty = means no filter
-    if(filterExpression.empty()){
-        return true;
-    }
-
-    struct bpf_program filter{};
-    // compile filter expression
-    if(pcap_compile(handle, &filter, filterExpression.c_str(), 1, PCAP_NETMASK_UNKNOWN) < 0){
-        std::cerr << "Filter compilation failed: " << pcap_geterr(handle) << "\n";
-        return false;
-    }
-
-    // apply compiled filter
-    int result = pcap_setfilter(handle, &filter);
-    // release compiled filter resources
-    pcap_freecode(&filter);
-
-    if(result < 0){
-        std::cerr << "Unable to apply filter: " << pcap_geterr(handle) << "\n";
-        return false;
-    }
-
-    std::cout << "Active BPF Filter: " << filterExpression << "\n";
-    return true;
-}
-
 
 #endif
