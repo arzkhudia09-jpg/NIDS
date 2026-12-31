@@ -103,7 +103,7 @@ void parseTCP(const u_char* packet, std::size_t length){
 
     std::size_t headerLength = (packet[12] >> 4) * 4;
 
-    if((headerLength < 20) | (headerLength > length)){
+    if(headerLength < 20 || headerLength > length){
         std::cerr << "Invalid or incomplete TCP header length.\n";
         return;
     }
@@ -154,7 +154,45 @@ void parseUDP(const u_char* packet, std::size_t length){
     }
 }
 
-void parseIPv4(const u_char* packet, std::size_t length){
+void parseICMP(const u_char* packet, std::size_t length, bool isIPv6){
+    if(length < 4){
+        std::cerr << "\nIncomplete ICMP header.\n";
+        return;
+    }
+
+    uint8_t type = packet[0];
+    uint8_t code = packet[1];
+    uint16_t checksum = readBE16(packet + 2);
+
+    std::cout << (isIPv6 ? "\nICMPv6 Header\n" : "\nICMP Header\n");
+    std::cout << "----------------------\n";
+    std::cout << "Type: " << static_cast<int>(type) << "\n";
+    std::cout << "Code: " << static_cast<int>(code) << "\n";
+    std::cout << "Checksum: " << checksum << "\n";
+
+    bool request = type == (isIPv6 ? 128 : 8);
+    bool reply = type == (isIPv6 ? 129 : 0);
+
+    if(request || reply){
+        if(length < 8 || code != 0){
+            std::cerr << "\nInvalid or imcomplete echo header.\n";
+            return;
+        }
+        
+        uint16_t identifier = readBE16(packet + 4);
+        uint16_t sequenceNumber = readBE16(packet + 6);
+
+        std::cout << "Message: " << (request ? "Echo Request" : "Echo Reply") << "\n";
+        std::cout << "Identifier: " << identifier << "\n";
+        std::cout << "Sequence Number: " << sequenceNumber << "\n";
+        std::cout << "Captured Data Length: " << length - 8 << " bytes\n";
+    }
+    else{
+        std::cout << "Message: Other ICMP Message\n";
+    }
+}
+
+void parseIPv4(const u_char* packet, std::size_t length, CaptureStats& stats){
     if(length < 20){
         std::cerr << "\nIncomplete IPv4 header.\n";
         return;
@@ -164,7 +202,7 @@ void parseIPv4(const u_char* packet, std::size_t length){
     uint8_t ihl = packet[0] & 0x0F;
     std::size_t headerLength = ihl * 4;
     
-    if(version != 4 || headerLength < 4 || headerLength > length){
+    if(version != 4 || headerLength < 20 || headerLength > length){
         std::cerr << "\nInvalid or incomplete IPv4 header.\n";
         return;
     }
@@ -208,18 +246,24 @@ void parseIPv4(const u_char* packet, std::size_t length){
     std::size_t transportLength = availabeLength - headerLength;
 
     switch (protocol){
-    case 6:
-        parseTCP(transportPacket, transportLength);
-        break;
-    case 17: 
-        parseUDP(transportPacket, transportLength);
-        break;
-    default:
-        break;
+        case 6:
+            stats.tcp++;
+            parseTCP(transportPacket, transportLength);
+            break;
+        case 17: 
+            stats.udp++;
+            parseUDP(transportPacket, transportLength);
+            break;
+        case 1:
+            stats.icmp++;
+            parseICMP(transportPacket, transportLength, false);
+            break;
+        default:
+            break;
     }
 }
 
-void parseIPv6(const u_char* packet, std::size_t length){
+void parseIPv6(const u_char* packet, std::size_t length, CaptureStats& stats){
     if(length < 40){
         std::cerr << "\nIncomplete IPv6 header.\n";
         return;
@@ -251,14 +295,20 @@ void parseIPv6(const u_char* packet, std::size_t length){
     const u_char* transportPacket = packet + 40;
 
     switch (nextHeader){
-    case 6:
-        parseTCP(transportPacket, transportLength);
-        break;
-    case 17:
-        parseUDP(transportPacket, transportLength);
-        break;
-    default:
-        break;
+        case 6:
+            stats.tcp++;
+            parseTCP(transportPacket, transportLength);
+            break;
+        case 17:
+            stats.udp++;
+            parseUDP(transportPacket, transportLength);
+            break;
+        case 58:
+            stats.icmp6++;
+            parseICMP(transportPacket, transportLength, true);
+            break;
+        default:
+            break;
     }
 }
 
@@ -294,7 +344,7 @@ void parseARP(const u_char* packet, std::size_t length){
     
 }
 
-void parseEthernet(const u_char* packet, std::size_t length){
+void parseEthernet(const u_char* packet, std::size_t length, CaptureStats& stats){
     if(length < 14){
         std::cerr << "\nIncomplete Ethernet header.\n";
         return;
@@ -309,27 +359,31 @@ void parseEthernet(const u_char* packet, std::size_t length){
     std::cout << "Source Mac: " << sourceMac << "\n";
     std::cout << "Destination Mac: " << destinationMac << "\n";
 
-    switch (etherType)
-    {
-    case 0x0800:
-        std::cout << "Protocol: IPv4\n";
-        parseIPv4(packet +14, length - 14);
-        break;
-    case 0x0806:
-        std::cout << "Protocol: ARP\n";
-        parseARP(packet + 14, length - 14); 
-        break;
-    case 0x86DD:
-        std::cout << "Protocol: IPv6\n";
-        parseIPv6(packet + 14, length - 14);
-        break;
-    case 0x8100:
-    case 0x88AB:
-        std::cout << "VLAN: not supported yet\n";
-        break;
-    default:
-        std::cout << "Protocol: Unsupported\n";
-        break;
+    switch (etherType){
+        case 0x0800:
+            stats.ipv4++;
+            std::cout << "Protocol: IPv4\n";
+            parseIPv4(packet +14, length - 14, stats);
+            break;
+        case 0x0806:
+            stats.arp++;
+            std::cout << "Protocol: ARP\n";
+            parseARP(packet + 14, length - 14); 
+            break;
+        case 0x86DD:
+            stats.ipv6++;
+            std::cout << "Protocol: IPv6\n";
+            parseIPv6(packet + 14, length - 14, stats);
+            break;
+        case 0x8100:
+        case 0x88A8:
+            stats.other++;
+            std::cout << "VLAN: not supported yet\n";
+            break;
+        default:
+            stats.other++;
+            std::cout << "Protocol: Unsupported\n";
+            break;
     }
 }
 
@@ -348,6 +402,23 @@ void printCaptureStats(const CaptureStats& stats){
     std::cout << "Truncated Packets: " << stats.truncatedPackets << "\n";
     
     std::cout<< "Average Original Packet Size: " << std::fixed << std::setprecision(2) << averageSize << " bytes\n";
+
+    std::cout << "\nNetwork Layer Statistics\n";
+    std::cout << "-------------------------\n";
+
+    std::cout << "IPv4: " << stats.ipv4 << "\n";
+    std::cout << "IPv6: " << stats.ipv6 << "\n";
+    std::cout << "ARP: " << stats.arp << "\n";
+    std::cout << "Other: " << stats.other << "\n";
+
+    std::cout << "\nProtocol Statistics\n";
+    std::cout << "-----------------------\n";
+
+    std::cout << "TCP: " << stats.tcp << "\n";
+    std::cout << "UDP: " << stats.udp << "\n";
+    std::cout << "ICMP: " << stats.icmp << "\n";
+    std::cout << "ICMP6: " << stats.icmp6 << "\n";
+
     
 }
 
@@ -359,7 +430,7 @@ void printPcapStats(pcap_t *handle){
         return;
     }
 
-    std::cout << "\nPCAP Statistics.\n";
+    std::cout << "\nPCAP Statistics\n";
     std::cout << "-----------------\n";
     std::cout << "Packet Received: " << stats.ps_recv << "\n";
     std::cout << "Capture Buffer Drop: " << stats.ps_drop << "\n";
@@ -596,7 +667,7 @@ void packetHandler(u_char* user, const pcap_pkthdr* header, const u_char* packet
     std::cout << "Captured Length: " << header->caplen << " bytes.\n";
     std::cout << "Truncated Length: " << ((header->caplen < header->len) ? (header->len - header->caplen) : 0) << "\n";
 
-    parseEthernet(packet, header->caplen);
+    parseEthernet(packet, header->caplen, *stats);
     printHexaDump(packet, header->caplen, 16);
 
 }

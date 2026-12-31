@@ -24,10 +24,23 @@ struct CapturedPacket {
 };
 
 struct CaptureStats {
+    // General statistics
     unsigned long long packetCount = 0;
     unsigned long long totalBytes = 0;
     unsigned long long totalOriginalBytes = 0;
     unsigned long long truncatedPackets = 0;
+
+    // Ethernet payload statistics
+    unsigned long long ipv4 = 0;
+    unsigned long long ipv6 = 0;
+    unsigned long long arp = 0;
+    unsigned long long other = 0;
+
+    // Upper-layer protocol statistics
+    unsigned long long tcp = 0;
+    unsigned long long udp = 0;
+    unsigned long long icmp = 0;
+    unsigned long long icmp6 = 0;
 };
 
 
