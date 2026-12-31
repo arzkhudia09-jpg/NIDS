@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <sstream>
 #include <arpa/inet.h>
+#include <algorithm>
 
 std::string getProtocolName(uint8_t protocol){
     switch(protocol){
@@ -26,9 +27,34 @@ uint16_t readBE16(const u_char* data){
     return static_cast<uint16_t>((data[0] << 8) | data[1]);
 }
 
+uint32_t readBE32(const u_char* data){
+    return (static_cast<uint32_t>(data[0] << 24) |
+            static_cast<uint32_t>(data[1] << 16) |
+            static_cast<uint32_t>(data[2] << 8) |
+            static_cast<uint32_t>(data[3]));
+}
+
+void printTCPFlag(uint8_t flags){
+    std::cout << "TCP Flags: ";
+
+    if(flags == 0){
+        std::cout <<"None.\n";
+    }
+    if(flags & 0x01) std::cout << "FIN ";
+    if(flags & 0x02) std::cout << "SYN ";
+    if(flags & 0x04) std::cout << "RST ";
+    if(flags & 0x08) std::cout << "PSH ";
+    if(flags & 0x10) std::cout << "ACK ";
+    if(flags & 0x20) std::cout << "URG ";
+    if(flags & 0x40) std::cout << "ECE ";
+    if(flags & 0x80) std::cout << "CWR ";
+
+    std::cout << "\n";
+}
+
 std::string formateIPv6(const u_char* ip){
     char buffer[INET6_ADDRSTRLEN] = {};
-
+    
     if(inet_ntop(AF_INET6, ip, buffer, sizeof(buffer)) == nullptr){
         return "Invalid IPv6.\n";
     }
@@ -60,6 +86,71 @@ std::string formateIPv4(const u_char* ip){
         output << static_cast<int>(ip[i]);
     }
     return output.str();
+}
+
+void parseTCP(const u_char* packet, std::size_t length){
+    if(length < 20){
+        std::cerr << "Incomplete TCP header.\n";
+        return;
+    }
+
+    uint16_t sourcePort = readBE16(packet);
+    uint16_t destinationPort = readBE16(packet + 2);
+
+    uint32_t sequenceNumber = readBE32(packet + 4);
+    uint32_t acknowledgmentNumber = readBE32(packet + 8);
+
+    std::size_t headerLength = (packet[12] >> 4) * 4;
+
+    if(headerLength < 20 | headerLength > length){
+        std::cerr << "Invalid or incomplete header length.\n";
+        return;
+    }
+    
+    uint8_t flags = packet[13];
+    uint16_t windowSize = readBE16(packet + 14);
+    std::size_t payloadLength = length - headerLength;
+
+    std::cout << "\nTCP Header:\n";
+    std::cout << "-----------------\n";
+    std::cout << "Source Port: " << sourcePort << "\n";
+    std::cout << "Destination Port: " << destinationPort << "\n";
+    std::cout << "Sequence Number: " << sequenceNumber << "\n";
+    std::cout << "Acknowledgment Number: " << acknowledgmentNumber << "\n";
+    std::cout << "Header Length: " << headerLength << " bytes\n";
+    printTCPFlag(flags);
+    std::cout << "Window Size: " << windowSize << "\n";
+    std::cout << "Captured Payload Lenght: " << payloadLength << " bytes\n";
+}
+
+void parseUDP(const u_char* packet, std::size_t length){
+    if(length < 8){
+        std::cerr << "Incomplete UDP header.\n";
+        return;
+    }
+
+    uint16_t sourcePort = readBE16(packet);
+    uint16_t destinationPort = readBE16(packet + 2);
+
+    uint16_t udpLength = readBE16(packet + 4) ;
+    uint16_t checksum = readBE16(packet + 6);
+
+    if(udpLength < 8){
+        std::cerr << "Invalid UDP length.\n";
+        return;
+    }
+
+    std::cout << "\nUDP Header:\n";
+    std::cout << "------------------\n";
+    std::cout << "Source Port: " << sourcePort << "\n";
+    std::cout << "Destnation Port: " << destinationPort << "\n";
+    std::cout << "UDP Length: " << udpLength << " bytes\n";
+    std::cout << "Checksum: " << checksum << "\n";
+    std::cout << "Payload Lenght: " << udpLength - 8 << "\n";
+
+    if(udpLength > length){
+        std::cerr << "UDP data incomplete or truncated.\n";
+    }
 }
 
 void parseIPv4(const u_char* packet, std::size_t length){
@@ -105,6 +196,26 @@ void parseIPv4(const u_char* packet, std::size_t length){
     std::cout << "Fragment Offset: " << (fragment & 0x1FFF) * 8 << " bytes\n";
     std::cout << "More Fragment: " << ((fragment & 0x2000) ? "Yes" : "No") << "\n";
 
+    // Skip fragmented IPv4 packets for now
+    if((fragment & 0x3FFF) != 0){
+        std::cout << "Fragmented IPv4 packet: Skipping transport parsing.\n";
+        return;
+    }
+
+    std::size_t availabeLength = std::min(length, static_cast<std::size_t>(totalLength));
+    const u_char* transportPacket = packet + headerLength;
+    std::size_t transportLength = availabeLength - headerLength;
+
+    switch (protocol){
+    case 6:
+        parseTCP(transportPacket, transportLength);
+        break;
+    case 17: 
+        parseUDP(transportPacket, transportLength);
+        break;
+    default:
+        break;
+    }
 }
 
 void parseIPv6(const u_char* packet, std::size_t length){
@@ -134,6 +245,20 @@ void parseIPv6(const u_char* packet, std::size_t length){
     std::cout << "Next Header: " << getProtocolName(nextHeader) << "\n";
     std::cout << "Source IP: " << sourceIP << "\n";
     std::cout << "Destination IP: " << destinationIP << "\n";
+
+    std::size_t transportLength = std::min(length - 40, static_cast<std::size_t>(payloadLeangth));
+    const u_char* transportPacket = packet + 40;
+
+    switch (nextHeader){
+    case 6:
+        parseTCP(transportPacket, transportLength);
+        break;
+    case 17:
+        parseUDP(transportPacket, transportLength);
+        break;
+    default:
+        break;
+    }
 }
 
 void parseARP(const u_char* packet, std::size_t length){
