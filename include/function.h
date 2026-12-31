@@ -11,17 +11,6 @@
 #include <arpa/inet.h>
 #include <algorithm>
 
-std::string getProtocolName(uint8_t protocol){
-    switch(protocol){
-        case 1: return "ICMP";
-        case 2: return "TCP";
-        case 17: return "UDP";
-        case 47: return "GRE";
-        case 50: return "ESP";
-        case 58: return "ICMPv6";
-        default : return "Other";
-    }
-}
 
 uint16_t readBE16(const u_char* data){
     return static_cast<uint16_t>((data[0] << 8) | data[1]);
@@ -32,33 +21,6 @@ uint32_t readBE32(const u_char* data){
             static_cast<uint32_t>(data[1] << 16) |
             static_cast<uint32_t>(data[2] << 8) |
             static_cast<uint32_t>(data[3]));
-}
-
-void printTCPFlag(uint8_t flags){
-    std::cout << "TCP Flags: ";
-
-    if(flags == 0){
-        std::cout <<"None.\n";
-    }
-    if(flags & 0x01) std::cout << "FIN ";
-    if(flags & 0x02) std::cout << "SYN ";
-    if(flags & 0x04) std::cout << "RST ";
-    if(flags & 0x08) std::cout << "PSH ";
-    if(flags & 0x10) std::cout << "ACK ";
-    if(flags & 0x20) std::cout << "URG ";
-    if(flags & 0x40) std::cout << "ECE ";
-    if(flags & 0x80) std::cout << "CWR ";
-
-    std::cout << "\n";
-}
-
-std::string formateIPv6(const u_char* ip){
-    char buffer[INET6_ADDRSTRLEN] = {};
-    
-    if(inet_ntop(AF_INET6, ip, buffer, sizeof(buffer)) == nullptr){
-        return "Invalid IPv6.\n";
-    }
-    return buffer;
 }
 
 std::string formateMac(const u_char* mac){
@@ -88,9 +50,48 @@ std::string formateIPv4(const u_char* ip){
     return output.str();
 }
 
+std::string formateIPv6(const u_char* ip){
+    char buffer[INET6_ADDRSTRLEN] = {};
+    
+    if(inet_ntop(AF_INET6, ip, buffer, sizeof(buffer)) == nullptr){
+        return "Invalid IPv6.\n";
+    }
+    return buffer;
+}
+
+std::string getProtocolName(uint8_t protocol){
+switch(protocol){
+        case 1: return "ICMP";
+        case 2: return "TCP";
+        case 17: return "UDP";
+        case 47: return "GRE";
+        case 50: return "ESP";
+        case 58: return "ICMPv6";
+        default : return "Other";
+    }
+}
+
+void printTCPFlag(uint8_t flags){
+    std::cout << "TCP Flags: ";
+
+    if(flags == 0){
+        std::cout <<"None.\n";
+    }
+    if(flags & 0x01) std::cout << "FIN ";
+    if(flags & 0x02) std::cout << "SYN ";
+    if(flags & 0x04) std::cout << "RST ";
+    if(flags & 0x08) std::cout << "PSH ";
+    if(flags & 0x10) std::cout << "ACK ";
+    if(flags & 0x20) std::cout << "URG ";
+    if(flags & 0x40) std::cout << "ECE ";
+    if(flags & 0x80) std::cout << "CWR ";
+
+    std::cout << "\n";
+}
+
 void parseTCP(const u_char* packet, std::size_t length){
     if(length < 20){
-        std::cerr << "Incomplete TCP header.\n";
+        std::cerr << "\nIncomplete TCP header.\n";
         return;
     }
 
@@ -102,8 +103,8 @@ void parseTCP(const u_char* packet, std::size_t length){
 
     std::size_t headerLength = (packet[12] >> 4) * 4;
 
-    if(headerLength < 20 | headerLength > length){
-        std::cerr << "Invalid or incomplete header length.\n";
+    if((headerLength < 20) | (headerLength > length)){
+        std::cerr << "Invalid or incomplete TCP header length.\n";
         return;
     }
     
@@ -125,7 +126,7 @@ void parseTCP(const u_char* packet, std::size_t length){
 
 void parseUDP(const u_char* packet, std::size_t length){
     if(length < 8){
-        std::cerr << "Incomplete UDP header.\n";
+        std::cerr << "\nIncomplete UDP header.\n";
         return;
     }
 
@@ -155,7 +156,7 @@ void parseUDP(const u_char* packet, std::size_t length){
 
 void parseIPv4(const u_char* packet, std::size_t length){
     if(length < 20){
-        std::cerr << "Incomplete IPv4 header.\n";
+        std::cerr << "\nIncomplete IPv4 header.\n";
         return;
     }
 
@@ -164,7 +165,7 @@ void parseIPv4(const u_char* packet, std::size_t length){
     std::size_t headerLength = ihl * 4;
     
     if(version != 4 || headerLength < 4 || headerLength > length){
-        std::cerr << "Invalid or incomplete IPv4 header.\n";
+        std::cerr << "\nInvalid or incomplete IPv4 header.\n";
         return;
     }
     uint16_t totalLength = readBE16(packet + 2);
@@ -172,7 +173,7 @@ void parseIPv4(const u_char* packet, std::size_t length){
     uint16_t fragment = readBE16(packet + 6);
 
     if(totalLength < headerLength){
-        std::cerr << "Invalid IPv4 total length.\n";
+        std::cerr << "\nInvalid IPv4 total length.\n";
         return;
     }
 
@@ -220,13 +221,13 @@ void parseIPv4(const u_char* packet, std::size_t length){
 
 void parseIPv6(const u_char* packet, std::size_t length){
     if(length < 40){
-        std::cerr << "Incomplete IPv6 header.\n";
+        std::cerr << "\nIncomplete IPv6 header.\n";
         return;
     }
 
     uint8_t version = packet[0] >> 4;
     if(version != 6){
-        std::cerr << "Invalid IPv6 version.\n";
+        std::cerr << "\nInvalid IPv6 version.\n";
         return;
     }
     uint16_t payloadLeangth = readBE16(packet + 4);
@@ -263,7 +264,7 @@ void parseIPv6(const u_char* packet, std::size_t length){
 
 void parseARP(const u_char* packet, std::size_t length){
     if(length < 8){
-        std::cerr << "Incomplete ARP header.\n";
+        std::cerr << "\nIncomplete ARP header.\n";
         return;
     }
     
@@ -271,12 +272,12 @@ void parseARP(const u_char* packet, std::size_t length){
     uint16_t protocolType = readBE16(packet + 2);
     
     if(hardwareType != 1 || protocolType != 0x0800 || packet[4] != 6 || packet[5] != 4){
-        std::cout << "Unsupported ARP formate.\n";
+        std::cout << "\nUnsupported ARP formate.\n";
         return;
     }
     
     if(length < 28){
-        std::cout << "Incomplete ARP packet.\n";
+        std::cout << "\nIncomplete ARP packet.\n";
         return;
     }
     
@@ -295,7 +296,7 @@ void parseARP(const u_char* packet, std::size_t length){
 
 void parseEthernet(const u_char* packet, std::size_t length){
     if(length < 14){
-        std::cerr << "Incomplete Ethernet header.\n";
+        std::cerr << "\nIncomplete Ethernet header.\n";
         return;
     }
     
@@ -331,6 +332,7 @@ void parseEthernet(const u_char* packet, std::size_t length){
         break;
     }
 }
+
 void printCaptureStats(const CaptureStats& stats){
     double averageSize = 0.0;
     if (stats.packetCount != 0){
@@ -353,7 +355,7 @@ void printPcapStats(pcap_t *handle){
     struct pcap_stat stats{};
     
     if(pcap_stats(handle, &stats)){
-        std::cerr << "Unable to retrieve pcap stats: " << pcap_geterr(handle) << "\n";
+        std::cerr << "\nUnable to retrieve pcap stats: " << pcap_geterr(handle) << "\n";
         return;
     }
 
@@ -363,6 +365,7 @@ void printPcapStats(pcap_t *handle){
     std::cout << "Capture Buffer Drop: " << stats.ps_drop << "\n";
     std::cout << "Interface Drops: " << stats.ps_ifdrop << "\n";
 }
+
 bool applyFilter(pcap_t *handle, const std::string& filterExpression){
     // if expression is empty = means no filter
     if(filterExpression.empty()){
@@ -372,7 +375,7 @@ bool applyFilter(pcap_t *handle, const std::string& filterExpression){
     struct bpf_program filter{};
     // compile filter expression
     if(pcap_compile(handle, &filter, filterExpression.c_str(), 1, PCAP_NETMASK_UNKNOWN) < 0){
-        std::cerr << "Filter compilation failed: " << pcap_geterr(handle) << "\n";
+        std::cerr << "\nFilter compilation failed: " << pcap_geterr(handle) << "\n";
         return false;
     }
     
@@ -395,7 +398,7 @@ void printTimestamp(const pcap_pkthdr& metadata){
     std::tm localTime{};
     
     if(localtime_r(&seconds, &localTime) == nullptr){
-        std::cerr << "Timestamp conversion failed.\n";
+        std::cerr << "\nTimestamp conversion failed.\n";
         return;
     }
 
@@ -425,14 +428,14 @@ pcap_t* capture(const interfaceInfo& selectedInterface, const packetInfo& Packet
 
     // validate capture handle
     if(handle == nullptr){
-        std::cout << "Capture initialization failed: " << captureErrbuf << "\n";
+        std::cout << "\nCapture initialization failed: " << captureErrbuf << "\n";
         return nullptr;
     }
     if(captureErrbuf[0] != '\0'){
-        std::cout << "Capture Warning: " <<captureErrbuf << "\n";
+        std::cout << "\nCapture Warning: " <<captureErrbuf << "\n";
     }
 
-    std::cout << "Capture session is opened successfully.\n";
+    std::cout << "\nCapture session is opened successfully.\n";
 
     // Identifying datalink type
     int linkType = pcap_datalink(handle);
@@ -458,11 +461,11 @@ pcap_t* capture(const interfaceInfo& selectedInterface, const packetInfo& Packet
 void printHexaDump(const u_char* packet, bpf_u_int32 capturedLength, std::size_t bytes_per_line = 16){
 
     if(bytes_per_line!= 8 && bytes_per_line != 16 && bytes_per_line != 32){
-        std::cerr << "Invalid hexdump width.\n";
+        std::cerr << "\nInvalid hexdump width.\n";
         return;
     }
     if(packet == nullptr && capturedLength != 0){
-        std::cerr << "Invalid packet data.\n";
+        std::cerr << "\nInvalid packet data.\n";
         return;
     }
     auto oldFlag = std::cout.flags();
@@ -516,7 +519,7 @@ void printHexaDump(const u_char* packet, bpf_u_int32 capturedLength, std::size_t
 
 bool capturePacket(pcap_t* handle){
     if(handle == nullptr){
-        std::cerr << "Invalid";
+        std::cerr << "\nInvalid packet capture handle.\n";
         return false;
     }
     
@@ -534,19 +537,19 @@ bool capturePacket(pcap_t* handle){
 
         // capture error
         if(status == PCAP_ERROR){
-            std::cerr << "Packet capture failed: " << pcap_geterr(handle) << "\n";
+            std::cerr << "\nPacket capture failed: " << pcap_geterr(handle) << "\n";
             return false;
         }
 
         // capture ended or intererupted
         if(status == PCAP_ERROR_BREAK){
-            std::cout << "Capture ended.\n";
+            std::cout << "\nCapture ended.\n";
             return false;
         }
 
         // verify successful packet retrieval
         if(status != 1 || header == nullptr || packet == nullptr){
-            std::cerr << "Unexpected capture result.\n";
+            std::cerr << "\nUnexpected capture result.\n";
             return false;
         }
 
