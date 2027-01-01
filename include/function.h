@@ -10,7 +10,7 @@
 #include <sstream>
 #include <arpa/inet.h>
 #include <algorithm>
-
+#include "detection_engine.h"
 
 uint16_t readBE16(const u_char* data){
     return static_cast<uint16_t>((data[0] << 8) | data[1]);
@@ -312,7 +312,7 @@ void parseIPv6(const u_char* packet, std::size_t length, CaptureStats& stats){
     }
 }
 
-void parseARP(const u_char* packet, std::size_t length){
+void parseARP(const u_char* packet, std::size_t length, CaptureStats& stats){
     if(length < 8){
         std::cerr << "\nIncomplete ARP header.\n";
         return;
@@ -321,6 +321,15 @@ void parseARP(const u_char* packet, std::size_t length){
     uint16_t hardwareType = readBE16(packet);
     uint16_t protocolType = readBE16(packet + 2);
     
+    uint16_t operation = readBE16(packet + 6);
+    // Sender IP n MAC
+    std::string senderMAC = formateMac(packet + 8);
+    std::string senderIP = formateIPv4(packet + 14);
+
+    // Target IP n MAC
+    std::string targetMAC = formateMac(packet + 18);
+    std::string targetIP = formateIPv4(packet + 24);
+
     if(hardwareType != 1 || protocolType != 0x0800 || packet[4] != 6 || packet[5] != 4){
         std::cout << "\nUnsupported ARP formate.\n";
         return;
@@ -331,17 +340,20 @@ void parseARP(const u_char* packet, std::size_t length){
         return;
     }
     
-    uint16_t operation = readBE16(packet + 6);
     std::cout << "\nARP Header\n";
     std::cout << "------------\n";
     
     std::cout << "Operation: " << (operation == 1 ? "Request" : operation == 2 ? "Reply" : "Unknown") << "\n";
     
-    std::cout << "Sender MAC: " << formateMac(packet + 8) << "\n";
-    std::cout << "Sender IP: " << formateIPv4(packet + 14) << "\n";
-    std::cout << "Target MAC: " << formateMac(packet + 18) << "\n";
-    std::cout << "Target IP: " << formateIPv4(packet + 24) << "\n";
-    
+    std::cout << "Sender MAC: " << senderMAC << "\n";
+    std::cout << "Sender IP: " << senderIP << "\n";
+    std::cout << "Target MAC: " << targetMAC << "\n";
+    std::cout << "Target IP: " << targetIP << "\n";
+
+    // Detection Engine
+    if(operation == 1 || operation == 2){
+        detectARPChange(senderIP, senderMAC, stats.detection);
+    }
 }
 
 void parseEthernet(const u_char* packet, std::size_t length, CaptureStats& stats){
@@ -368,7 +380,7 @@ void parseEthernet(const u_char* packet, std::size_t length, CaptureStats& stats
         case 0x0806:
             stats.arp++;
             std::cout << "Protocol: ARP\n";
-            parseARP(packet + 14, length - 14); 
+            parseARP(packet + 14, length - 14, stats); 
             break;
         case 0x86DD:
             stats.ipv6++;
@@ -392,7 +404,8 @@ void printCaptureStats(const CaptureStats& stats){
     if (stats.packetCount != 0){
         averageSize = static_cast<double>(stats.totalOriginalBytes)/stats.packetCount;
     }
-    
+
+    // Packet capture statistics
     std::cout << "\nCapture Statistics\n";
     std::cout << "-------------------\n";
     
@@ -403,6 +416,7 @@ void printCaptureStats(const CaptureStats& stats){
     
     std::cout<< "Average Original Packet Size: " << std::fixed << std::setprecision(2) << averageSize << " bytes\n";
 
+    // Network-Layer statistics
     std::cout << "\nNetwork Layer Statistics\n";
     std::cout << "-------------------------\n";
 
@@ -411,6 +425,7 @@ void printCaptureStats(const CaptureStats& stats){
     std::cout << "ARP: " << stats.arp << "\n";
     std::cout << "Other: " << stats.other << "\n";
 
+    // Protocol statistics
     std::cout << "\nProtocol Statistics\n";
     std::cout << "-----------------------\n";
 
@@ -419,7 +434,12 @@ void printCaptureStats(const CaptureStats& stats){
     std::cout << "ICMP: " << stats.icmp << "\n";
     std::cout << "ICMP6: " << stats.icmp6 << "\n";
 
+    // Detection statistics
+    std::cout << "\nDetection Statistics\n";
+    std::cout << "------------------------\n";
     
+    std::cout << "Unique ARP Mappings: " << stats.detection.arpTable.size() << "\n";
+    std::cout << "ARP Conflict Alerts: " << stats.detection.arpAlerts << "\n";
 }
 
 void printPcapStats(pcap_t *handle){

@@ -5,6 +5,7 @@
 #include <string>
 #include <pcap.h>
 #include <vector>
+#include <unordered_map>
 
 struct interfaceInfo {
     std::string name;
@@ -21,6 +22,11 @@ struct packetInfo {
 struct CapturedPacket {
     pcap_pkthdr metadata{};
     std::vector<u_char> data;
+};
+
+struct DetectionState {
+    std::unordered_map<std::string, std::string> arpTable;
+    unsigned long long arpAlerts = 0;
 };
 
 struct CaptureStats {
@@ -41,7 +47,8 @@ struct CaptureStats {
     unsigned long long udp = 0;
     unsigned long long icmp = 0;
     unsigned long long icmp6 = 0;
-};
 
+    DetectionState detection;
+};
 
 #endif 
