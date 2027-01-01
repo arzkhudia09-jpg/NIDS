@@ -6,6 +6,7 @@
 #include <pcap.h>
 #include <vector>
 #include <unordered_map>
+#include <unordered_set>
 
 struct interfaceInfo {
     std::string name;
@@ -26,6 +27,8 @@ struct CapturedPacket {
 
 struct DetectionState {
     std::unordered_map<std::string, std::string> arpTable;
+    std::unordered_set<std::string> reportedConflicts;
+    
     unsigned long long arpAlerts = 0;
 };
 

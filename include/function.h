@@ -440,6 +440,8 @@ void printCaptureStats(const CaptureStats& stats){
     
     std::cout << "Unique ARP Mappings: " << stats.detection.arpTable.size() << "\n";
     std::cout << "ARP Conflict Alerts: " << stats.detection.arpAlerts << "\n";
+
+    printARPTable(stats.detection);
 }
 
 void printPcapStats(pcap_t *handle){

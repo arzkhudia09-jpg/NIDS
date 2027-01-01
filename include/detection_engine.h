@@ -21,6 +21,11 @@ void detectARPChange(const std::string& senderIP, const std::string& senderMAC, 
 
     // Existing IP with different MAC
     if(it->second != senderMAC){
+        std::string conflictKey = senderIP + "|" + senderMAC;
+        if(!detection.reportedConflicts.insert(conflictKey).second){
+            return;
+        }
+
         detection.arpAlerts++;
 
         std::cout << "\n================================\n";
@@ -32,6 +37,21 @@ void detectARPChange(const std::string& senderIP, const std::string& senderMAC, 
         std::cout << "================================\n";
 
     }
+}
+
+void printARPTable(const DetectionState& detection){
+    std::cout <<"\nObserved ARP Table\n";
+    std::cout << "-------------------------------------\n";
+    
+    std::cout << std::left << std::setw(20) << "IP Address" << "MAC Address\n";
+    
+    for(const auto& [ip, mac] : detection.arpTable){
+        std::cout << std::setw(20) << ip << mac << "\n";
+    }
+    
+    std::cout << "-------------------------------------\n";
+    std::cout << "Total Mappings: " << detection.arpTable.size() << "\n";
+    std::cout << std::right;
 }
 
 #endif
