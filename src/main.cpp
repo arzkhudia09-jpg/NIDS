@@ -18,6 +18,7 @@ int main(){
     // =================================
     // Test function
     testARPDetection();
+    testNetworkDetection();
     return 0;
     // =================================
 
