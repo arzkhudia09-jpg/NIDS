@@ -89,7 +89,7 @@ void printTCPFlag(uint8_t flags){
     std::cout << "\n";
 }
 
-void parseTCP(const u_char* packet, std::size_t length){
+void parseTCP(const u_char* packet, std::size_t length, const std::string& sourceIP, const std::string& destinationIP, DetectionState& detection){
     if(length < 20){
         std::cerr << "\nIncomplete TCP header.\n";
         return;
@@ -109,6 +109,18 @@ void parseTCP(const u_char* packet, std::size_t length){
     }
     
     uint8_t flags = packet[13];
+
+    // network detection infos
+    bool syn = (flags & 0x02) != 0;
+    bool ack = (flags & 0x10) != 0;
+    bool rst = (flags & 0x04) != 0;
+    bool fin = (flags & 0x01) != 0;
+
+    if(syn && !ack && !rst && !fin){
+        detectPortActivity(sourceIP, destinationIP, destinationPort, detection);
+        detectSYNActivity(sourceIP, destinationIP, detection);
+    }
+
     uint16_t windowSize = readBE16(packet + 14);
     std::size_t payloadLength = length - headerLength;
 
@@ -248,7 +260,7 @@ void parseIPv4(const u_char* packet, std::size_t length, CaptureStats& stats){
     switch (protocol){
         case 6:
             stats.tcp++;
-            parseTCP(transportPacket, transportLength);
+            parseTCP(transportPacket, transportLength, sourceIP, destinationIP, stats.detection);
             break;
         case 17: 
             stats.udp++;
@@ -297,7 +309,7 @@ void parseIPv6(const u_char* packet, std::size_t length, CaptureStats& stats){
     switch (nextHeader){
         case 6:
             stats.tcp++;
-            parseTCP(transportPacket, transportLength);
+            parseTCP(transportPacket, transportLength, sourceIP, destinationIP, stats.detection);
             break;
         case 17:
             stats.udp++;
@@ -326,6 +338,11 @@ void parseARP(const u_char* packet, std::size_t length, CaptureStats& stats){
     std::string senderMAC = formateMac(packet + 8);
     std::string senderIP = formateIPv4(packet + 14);
 
+    // Checking if full ARP packet is present or not
+    if(length < 28){
+        std::cerr << "\nIncomplete ARP packet.\n";
+        return;
+    }
     // Target IP n MAC
     std::string targetMAC = formateMac(packet + 18);
     std::string targetIP = formateIPv4(packet + 24);

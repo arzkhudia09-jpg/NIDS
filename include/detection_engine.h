@@ -2,7 +2,13 @@
 #define DETECTION_ENGINE_H
 
 #include "./structures.h"
-#include "./function.h"
+#include <iomanip>
+
+constexpr std::size_t PORT_THRESHOLD = 10;
+constexpr unsigned int SYN_THRESHOLD = 30;
+constexpr unsigned int ICMP_THRESHOLD = 20;
+
+constexpr auto TIME_WINDOW = std::chrono::seconds(10);
 
 void detectARPChange(const std::string& senderIP, const std::string& senderMAC, DetectionState& detection){
     if(senderIP == "0.0.0.0"){
@@ -52,6 +58,55 @@ void printARPTable(const DetectionState& detection){
     std::cout << "-------------------------------------\n";
     std::cout << "Total Mappings: " << detection.arpTable.size() << "\n";
     std::cout << std::right;
+}
+
+NetworkActivity& getActivity(const std::string& sourceIP, const std::string& destinationIP, DetectionState& detection){
+    
+    std::string key = sourceIP + " | " + destinationIP;
+    NetworkActivity& activity = detection.activity[key];
+
+    auto now = std::chrono::steady_clock::now();
+
+    if(now - activity.windowStart >= TIME_WINDOW){
+        activity.uniquePorts.clear();
+
+        activity.synCount = 0;
+        activity.icmpCount = 0;
+        activity.windowStart = now;
+    }
+    return activity;
+}
+
+void detectPortActivity(const std::string& sourceIP, const std::string& destinationIP, uint16_t destinationPort, DetectionState& detection){
+    NetworkActivity& activity = getActivity(sourceIP, destinationIP, detection);
+
+    bool inserted = activity.uniquePorts.insert(destinationPort).second;
+
+    if(inserted && activity.uniquePorts.size() == PORT_THRESHOLD){
+        
+        detection.portAlerts++;
+        
+        std::cout << "\n[Alert!] Suspicious Port Activity\n";
+        std::cout << "Source IP: " << sourceIP << "\n";
+        std::cout << "Destination IP: "<< destinationIP << "\n";
+        std::cout << "Unique Ports: " << activity.uniquePorts.size() << "\n";
+    }
+}
+
+void detectSYNActivity(const std::string& sourceIP, const std::string& destinationIP, DetectionState& detection){
+    NetworkActivity& activity = getActivity(sourceIP, destinationIP, detection);
+
+    activity.synCount++;
+    
+    if(activity.synCount == SYN_THRESHOLD){
+        detection.synAlerts++;
+        
+        std::cout << "\n[Alert] Abnormal SYN Activity\n";
+        std::cout << "Source IP: " << sourceIP << "\n";
+        std::cout << "DestinationIP: "  << destinationIP << "\n";
+
+        std::cout << "SYN Count: " << activity.synCount << "\n";
+    }
 }
 
 #endif

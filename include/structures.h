@@ -7,6 +7,8 @@
 #include <vector>
 #include <unordered_map>
 #include <unordered_set>
+#include <chrono>
+#include <cstdint>
 
 struct interfaceInfo {
     std::string name;
@@ -25,11 +27,27 @@ struct CapturedPacket {
     std::vector<u_char> data;
 };
 
+struct NetworkActivity {
+    std::unordered_set<uint16_t> uniquePorts;
+
+    unsigned long long synCount = 0;
+    unsigned long long icmpCount = 0;
+    std::chrono::steady_clock::time_point windowStart = std::chrono::steady_clock::now();
+};
+
 struct DetectionState {
+    // ARP detection
     std::unordered_map<std::string, std::string> arpTable;
     std::unordered_set<std::string> reportedConflicts;
     
     unsigned long long arpAlerts = 0;
+
+    // Network activity detection
+    std::unordered_map<std::string, NetworkActivity> activity;
+    
+    unsigned long long portAlerts = 0;
+    unsigned long long synAlerts = 0;
+    unsigned long long icmpAlerts = 0;
 };
 
 struct CaptureStats {
