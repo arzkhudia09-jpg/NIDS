@@ -166,7 +166,7 @@ void parseUDP(const u_char* packet, std::size_t length){
     }
 }
 
-void parseICMP(const u_char* packet, std::size_t length, bool isIPv6){
+void parseICMP(const u_char* packet, std::size_t length, bool isIPv6, const std::string& sourceIP, const std::string& destinationIP, DetectionState& detection){
     if(length < 4){
         std::cerr << "\nIncomplete ICMP header.\n";
         return;
@@ -189,6 +189,10 @@ void parseICMP(const u_char* packet, std::size_t length, bool isIPv6){
         if(length < 8 || code != 0){
             std::cerr << "\nInvalid or imcomplete echo header.\n";
             return;
+        }
+
+        if(request){
+            detectICMPActivity(sourceIP, destinationIP, detection);
         }
         
         uint16_t identifier = readBE16(packet + 4);
@@ -268,7 +272,7 @@ void parseIPv4(const u_char* packet, std::size_t length, CaptureStats& stats){
             break;
         case 1:
             stats.icmp++;
-            parseICMP(transportPacket, transportLength, false);
+            parseICMP(transportPacket, transportLength, false, sourceIP, destinationIP, stats.detection);
             break;
         default:
             break;
@@ -317,7 +321,7 @@ void parseIPv6(const u_char* packet, std::size_t length, CaptureStats& stats){
             break;
         case 58:
             stats.icmp6++;
-            parseICMP(transportPacket, transportLength, true);
+            parseICMP(transportPacket, transportLength, true, sourceIP, destinationIP, stats.detection);
             break;
         default:
             break;
@@ -452,11 +456,18 @@ void printCaptureStats(const CaptureStats& stats){
     std::cout << "ICMP6: " << stats.icmp6 << "\n";
 
     // Detection statistics
+    const DetectionState& detection = stats.detection;
     std::cout << "\nDetection Statistics\n";
     std::cout << "------------------------\n";
+
+    std::cout << "ARP Alerts: " << detection.arpAlerts << "\n";
+    std::cout << "Port Activity Alerts: " << detection.portAlerts << "\n";
+    std::cout << "SYN Alerts: " << detection.synAlerts << "\n";
+    std::cout << "ICMP Alerts: " << detection.icmpAlerts << "\n";
+
+    unsigned long long totalAlerts = detection.arpAlerts + detection.portAlerts + detection.synAlerts + detection.icmpAlerts;
     
-    std::cout << "Unique ARP Mappings: " << stats.detection.arpTable.size() << "\n";
-    std::cout << "ARP Conflict Alerts: " << stats.detection.arpAlerts << "\n";
+    std::cout << "Total Alerts: " << totalAlerts << "\n";
 
     printARPTable(stats.detection);
 }

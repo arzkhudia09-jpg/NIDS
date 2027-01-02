@@ -72,4 +72,11 @@ struct CaptureStats {
     DetectionState detection;
 };
 
+enum class Severity{
+    Low,
+    Medium,
+    High,
+    Critical
+};
+
 #endif 

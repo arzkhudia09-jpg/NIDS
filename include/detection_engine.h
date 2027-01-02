@@ -10,6 +10,32 @@ constexpr unsigned int ICMP_THRESHOLD = 20;
 
 constexpr auto TIME_WINDOW = std::chrono::seconds(10);
 
+std::string getSeverityName(Severity severity){
+    switch (severity){
+    case Severity::Low:
+        return "Low";
+        
+    case Severity::Medium:
+        return "Medium";
+    
+    case Severity::High:
+        return "High";
+
+    case Severity::Critical:
+        return "Critical";
+    }
+
+    return "Unknown";
+}
+
+void generateAlert(Severity severity, const std::string& message){
+    std::cout << "\n================================\n";
+    std::cout << "[Alert] [" << getSeverityName(severity) << "]\n";
+    std::cout << message << "\n";
+    std::cout << "\n================================\n";
+
+}
+
 void detectARPChange(const std::string& senderIP, const std::string& senderMAC, DetectionState& detection){
     if(senderIP == "0.0.0.0"){
         return;
@@ -34,13 +60,14 @@ void detectARPChange(const std::string& senderIP, const std::string& senderMAC, 
 
         detection.arpAlerts++;
 
-        std::cout << "\n================================\n";
-        std::cout << "[Alert!] Possible ARP Spoofing\n";
-        std::cout << "================================\n";
-        std::cout << "IP Address: " << senderIP << "\n";
-        std::cout << "Previous MAC: " << it->second << "\n";
-        std::cout << "Observed MAC: " << senderMAC << "\n";
-        std::cout << "================================\n";
+        generateAlert(Severity::Medium, "Possible ARP Spoofing\nIP Address: " + senderIP + "\nPrevious Mac: " + it->second + "\nObserved Mac: " + senderMAC + "\n");
+        // std::cout << "\n================================\n";
+        // std::cout << "[Alert!] Possible ARP Spoofing\n";
+        // std::cout << "================================\n";
+        // std::cout << "IP Address: " << senderIP << "\n";
+        // std::cout << "Previous MAC: " << it->second << "\n";
+        // std::cout << "Observed MAC: " << senderMAC << "\n";
+        // std::cout << "================================\n";
 
     }
 }
@@ -86,10 +113,11 @@ void detectPortActivity(const std::string& sourceIP, const std::string& destinat
         
         detection.portAlerts++;
         
-        std::cout << "\n[Alert!] Suspicious Port Activity\n";
-        std::cout << "Source IP: " << sourceIP << "\n";
-        std::cout << "Destination IP: "<< destinationIP << "\n";
-        std::cout << "Unique Ports: " << activity.uniquePorts.size() << "\n";
+        generateAlert(Severity::Medium, "Suspicious Port Activity\nSource IP: " + sourceIP + "\nDestination IP: " + destinationIP + "\nUnique Ports: " + std::to_string(activity.uniquePorts.size()) + "\n");
+        // std::cout << "\n[Alert!] Suspicious Port Activity\n";
+        // std::cout << "Source IP: " << sourceIP << "\n";
+        // std::cout << "Destination IP: "<< destinationIP << "\n";
+        // std::cout << "Unique Ports: " << activity.uniquePorts.size() << "\n";
     }
 }
 
@@ -101,11 +129,28 @@ void detectSYNActivity(const std::string& sourceIP, const std::string& destinati
     if(activity.synCount == SYN_THRESHOLD){
         detection.synAlerts++;
         
-        std::cout << "\n[Alert] Abnormal SYN Activity\n";
-        std::cout << "Source IP: " << sourceIP << "\n";
-        std::cout << "DestinationIP: "  << destinationIP << "\n";
+        generateAlert(Severity::High, "Abnormal SYN Activity\nSource IP: " + sourceIP + "\nDestination IP: " + destinationIP + "\nSYN Count: " + std::to_string(activity.synCount) + "\n");
+        // std::cout << "\n[Alert] Abnormal SYN Activity\n";
+        // std::cout << "Source IP: " << sourceIP << "\n";
+        // std::cout << "DestinationIP: "  << destinationIP << "\n";
 
-        std::cout << "SYN Count: " << activity.synCount << "\n";
+        // std::cout << "SYN Count: " << activity.synCount << "\n";
+    }
+}
+
+void detectICMPActivity(const std::string& sourceIP, const std::string& destinationIP, DetectionState& detection){
+    NetworkActivity& activity = getActivity(sourceIP, destinationIP, detection);
+
+    activity.icmpCount++;
+
+    if(activity.icmpCount == ICMP_THRESHOLD){
+        detection.icmpAlerts++;
+        
+        generateAlert(Severity::Medium, "Abnormal ICMP Activity\nSource IP: " + sourceIP + "\nDestination IP: " + destinationIP + "\nEcho Requests: " + std::to_string(activity.icmpCount) + "\n");
+        // std::cout << "\n[Alert] Abnormal ICMP Activity\n";
+        // std::cout << "Source IP: " << sourceIP << "\n";
+        // std::cout << "Destination IP: " << destinationIP << "\n"; 
+        // std::cout << "Echo Requests: " << activity.icmpCount << "\n";
     }
 }
 
